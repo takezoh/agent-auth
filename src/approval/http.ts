@@ -1,21 +1,15 @@
 /**
- * The HTTP surface of the approval service.
+ * The approval service's HTTP surface.
  *
- *   GET  /approval/{id}                      the human decision page (human token)
- *   POST /approval/{id}                      the human decision (human token, CSRF, exact origin)
- *   PUT  /device/approvals/{id}              create (machine token)
- *   GET  /device/approvals/{id}/result       state (machine token)
- *   PUT  /device/approvals/{id}/result       result upload (machine token)
- *   POST /mcp                                MCP tools for request_approval / get_approval_status
- *
- * Every route answers 404 when the service is not fully configured, and when the
- * request does not arrive on the configured origin. The human page and the
- * machine API are on the same origin but never share an audience.
+ * The human channel (`human/channel.ts`) and the machine API are separate
+ * modules with separate ports. This file only routes between them and the MCP
+ * tools; it never decides which audience a caller belongs to.
  */
 
-import { authenticateHuman, authenticateMachine } from "../auth/index.js";
+import { authenticateMachine } from "../auth/index.js";
 import type { ApprovalConfig } from "../config.js";
 import { approvalConfig } from "../config.js";
+import { humanRequest, type HumanApprovalPort } from "../human/channel.js";
 import { readBody } from "../http-body.js";
 import { CALLER_HEADER, HUMAN_HEADER, MAX_BODY } from "./object.js";
 import { completeRequest, createRequest, readResult } from "./api.js";
@@ -44,38 +38,34 @@ async function serve(request: Request, url: URL, env: AgentAuthEnv): Promise<Res
   const id = humanRoute?.[1] ?? machineRoute?.[1];
   if (!id || !REQUEST_ID.test(id)) return empty(404);
 
-  if (humanRoute) return humanRequest(request, config, namespace, id);
+  if (humanRoute) return humanRequest(request, config, humanPort(namespace), id);
   return machineRequest(request, config, namespace, machineRoute?.[2] !== undefined, id);
 }
 
-async function humanRequest(
-  request: Request,
-  config: ApprovalConfig,
-  namespace: DurableObjectNamespace,
-  id: string,
-): Promise<Response> {
-  if (request.method !== "GET" && request.method !== "POST") return empty(405);
-  const human = await authenticateHuman(request, config);
-  if ("status" in human) return empty(human.status);
-
-  let body: string | undefined;
-  if (request.method === "POST") {
-    if (request.headers.get("origin") !== config.origin) return empty(403);
-    if (mediaType(request) !== "application/x-www-form-urlencoded") return empty(415);
-    body = await readBody(request, 1024);
-    if (body === undefined) return empty(413);
-  }
-  const action = request.method === "GET" ? "view" : "decide";
-  const response = await namespace.get(namespace.idFromName(id)).fetch(`https://approval.internal/${action}/${id}`, {
-    method: body === undefined ? "GET" : "POST",
-    headers: { [HUMAN_HEADER]: human.subject },
-    ...(body === undefined ? {} : { body }),
-    redirect: "manual",
-  });
-  // A decision redirects to the page; keep the browser on this origin.
-  return action === "decide" && response.status === 303
-    ? new Response(null, { status: 303, headers: { location: `/approval/${id}` } })
-    : response;
+/** The production port: one Durable Object per request. */
+export function humanPort(namespace: DurableObjectNamespace): HumanApprovalPort {
+  const stub = (id: string) => namespace.get(namespace.idFromName(id));
+  return {
+    async view(id, subject) {
+      const response = await stub(id).fetch(`https://approval.internal/view/${id}`, {
+        headers: { [HUMAN_HEADER]: subject },
+      });
+      return response.status === 200
+        ? { status: 200, html: await response.text() }
+        : { status: response.status };
+    },
+    async decide(id, subject, csrf, choice) {
+      const response = await stub(id).fetch(`https://approval.internal/decide/${id}`, {
+        method: "POST",
+        headers: { [HUMAN_HEADER]: subject },
+        body: new URLSearchParams({ csrf, decision: choice }).toString(),
+        redirect: "manual",
+      });
+      return response.status === 303
+        ? { status: 303, location: response.headers.get("location") ?? `/approval/${id}` }
+        : { status: response.status };
+    },
+  };
 }
 
 async function machineRequest(

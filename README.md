@@ -124,13 +124,15 @@ anything.
 
 ## Architecture: pure rules, ports at the boundary
 
+- `src/approval/state.ts` — the approval record's pure state machine (create, view, decide, complete, status, result).
+- `src/human/channel.ts` — the human channel over a `HumanApprovalPort`; it can only view and decide.
 - `src/auth/claims.ts` — pure JWT parsing and claim rules (iss, aud, exp, nbf, skew, exclusive audience).
 - `src/auth/policy.ts` — pure identity decisions: `machineIdentity`, `humanIdentity`.
 - `src/auth/verifier.ts` — verification composed over three ports: `KeySource`, `SignatureVerifier`, `Clock`.
 - `src/auth/index.ts` — the boundary: reads the credential header, calls a `TokenVerifier`, applies the portrait policy.
 - `src/access-jwt.ts` — the adapters: cached HTTPS JWKS with one refetch on an unknown kid, RS256 through WebCrypto.
 
-The tests reflect that split. `claims`, `policy`, `verifier`, `access-jwt` and `authenticate` run against fake ports (fake key source, fake signature verifier, fake clock, fake JWKS fetcher, fake `TokenVerifier`) and need no network, no real key and no mock of the global `fetch`. `approval.spec.ts` stays end-to-end — real RS256 keys, the real Durable Object, the real Worker — so the adapters are proven against the real crypto and storage.
+The tests reflect that split. `claims`, `policy`, `verifier`, `access-jwt`, `authenticate`, `state` and `human-channel` run against fake ports (fake key source, fake signature verifier, fake clock, fake JWKS fetcher, fake `TokenVerifier`, fake `HumanApprovalPort`) and need no network, no real key and no mock of the global `fetch`. `approval.spec.ts` stays end-to-end — real RS256 keys, the real Durable Object, the real Worker — so the adapters are proven against the real crypto and storage.
 
 ## Configuration
 

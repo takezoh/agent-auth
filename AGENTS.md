@@ -32,7 +32,11 @@ it.
 
 - **Pure rules** take data and return data; no clock, no network, no storage, no
   module-level mutable state. They live in `src/auth/claims.ts`,
-  `src/auth/policy.ts`, `src/auth/verifier.ts` and `src/approval/service.ts`.
+  `src/auth/policy.ts`, `src/auth/verifier.ts`, `src/approval/service.ts` and
+  `src/approval/state.ts` (the record state machine).
+- **The human channel** is `src/human/channel.ts` over `HumanApprovalPort`; it
+  can only view and decide. The machine channel (create/result/complete) is
+  `src/approval/http.ts`. Neither may call the other's operations.
 - **Side effects live at the boundary**: `src/auth/index.ts` (credential header
   and verifier call), `src/access-jwt.ts` (HTTPS JWKS, WebCrypto),
   `src/approval/object.ts` (Durable Object storage), `src/approval/http.ts` and
@@ -42,7 +46,8 @@ it.
   `crypto` from a pure module.
 - **Tests use fake ports.** Do not mock `globalThis.fetch` in new tests.
 - `test/approval.spec.ts` is the end-to-end wiring test (real RS256, real
-  Durable Object). Keep it; do not replace it with fakes.
+  Durable Object). Keep it; do not replace it with fakes. `test/state.spec.ts`
+  and `test/human-channel.spec.ts` are the fake-port tests.
 
 ## Commands
 

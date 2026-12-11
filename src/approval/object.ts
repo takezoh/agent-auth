@@ -1,42 +1,28 @@
 /**
- * One Durable Object per approval request.
+ * One Durable Object per approval request: the storage adapter.
  *
- * The record is the single source of truth for the whole guarantee: the
- * operation is immutable, the approver is bound at creation, the human decision
- * is single-shot, and only the requesting caller can read or publish a result.
- * The object is addressed by the request id, so one request can never observe
- * another.
+ * The object owns the record's lifetime (one key, one alarm) and maps pure
+ * outcomes from `state.ts` to HTTP statuses. It contains no rule of its own, so
+ * the guarantee can be tested without workerd.
  */
 
-import { constantTimeEqual, randomHex, SUBJECT, TOOL } from "../util.js";
+import { randomHex } from "../util.js";
 import { RETENTION_MS, REQUEST_ID } from "./service.js";
-
-const MAX_INPUT = 8192;
+import {
+  completeRecord,
+  createRecord,
+  decideRecord,
+  operationFrom,
+  resultOf,
+  viewRecord,
+  type ApprovalRecord,
+} from "./state.js";
+import { approvalPage } from "./page.js";
 
 export const CALLER_HEADER = "x-approval-caller";
 export const CALLER_NAME_HEADER = "x-approval-caller-name";
 export const HUMAN_HEADER = "x-approval-human";
 export const MAX_BODY = 32 * 1024;
-
-type Operation = { tool: string; input: string; approver: string; expiresAt: number };
-type Decision = "approved" | "denied";
-type RecordState = {
-  operation: Operation;
-  caller: string;
-  callerName: string;
-  csrf: string;
-  decision?: Decision;
-  result?: string;
-};
-
-function operationFrom(value: unknown): Operation | undefined {
-  if (!value || typeof value !== "object" ||
-      !("tool" in value) || typeof value.tool !== "string" || !TOOL.test(value.tool) ||
-      !("input" in value) || typeof value.input !== "string" || value.input.length > MAX_INPUT ||
-      !("approver" in value) || typeof value.approver !== "string" || !SUBJECT.test(value.approver) ||
-      !("expiresAt" in value) || typeof value.expiresAt !== "number" || !Number.isSafeInteger(value.expiresAt)) return;
-  return { tool: value.tool, input: value.input, approver: value.approver, expiresAt: value.expiresAt };
-}
 
 export class DeviceApproval {
   constructor(private readonly ctx: DurableObjectState) {}
@@ -60,51 +46,76 @@ export class DeviceApproval {
       if (created > Date.now() + 30_000 || Date.now() >= retainUntil) return empty(410);
       await storage.setAlarm(retainUntil);
       return storage.transactionSync(() => {
-        const now = Date.now();
-        const current = storage.kv.get<RecordState>("request");
-        if (now >= retainUntil) return empty(410);
-        if (current) {
-          if (current.caller !== caller) return empty(404);
-          return JSON.stringify(current.operation) === JSON.stringify(operation) ? empty(200) : empty(409);
+        const outcome = createRecord({
+          current: storage.kv.get<ApprovalRecord>("request"),
+          operation,
+          caller,
+          callerName,
+          csrf: randomHex(32),
+          now: Date.now(),
+          retainUntil,
+        });
+        switch (outcome.kind) {
+          case "created":
+            storage.kv.put("request", outcome.record);
+            return empty(201);
+          case "existing":
+            return empty(200);
+          case "conflict":
+            return empty(409);
+          case "not_found":
+            return empty(404);
+          case "expired":
+            return empty(410);
         }
-        if (now >= operation.expiresAt) return empty(410);
-        storage.kv.put("request", { operation, caller, callerName, csrf: randomHex(32) } satisfies RecordState);
-        return empty(201);
       });
     }
 
     const body = action === "decide" || action === "complete" ? await request.text() : "";
     return storage.transactionSync(() => {
-      const current = storage.kv.get<RecordState>("request");
-      if (!current || (human ? current.operation.approver !== human : !caller || current.caller !== caller)) return empty(404);
+      const current = storage.kv.get<ApprovalRecord>("request");
       const now = Date.now();
-      if (now >= retainUntil) return empty(410);
-      const { operation, decision, result } = current;
-      const live = now < operation.expiresAt;
-      const status = result !== undefined ? "completed" : decision === "denied" ? "denied" :
-        !live ? "expired" : decision ?? "pending";
 
-      if (human && action === "view") return page({ ...current, status });
+      if (human && action === "view") {
+        const outcome = viewRecord(current, human, now, retainUntil);
+        if (outcome.kind === "view") return approvalPage(outcome.record, outcome.status);
+        return empty(outcome.kind === "expired" ? 410 : 404);
+      }
+
       if (human && action === "decide") {
         const form = new URLSearchParams(body);
-        const choice = form.get("decision");
-        if (!constantTimeEqual(form.get("csrf") ?? "", current.csrf)) return empty(403);
-        if (choice !== "approved" && choice !== "denied") return empty(400);
-        if (decision) return empty(409);
-        if (!live) return empty(410);
-        storage.kv.put("request", { ...current, decision: choice });
-        return new Response(null, { status: 303, headers: { location: "/approval/" + id } });
+        const outcome = decideRecord(
+          current,
+          human,
+          form.get("csrf") ?? "",
+          form.get("decision") ?? "",
+          now,
+          retainUntil,
+        );
+        if (outcome.kind === "decided") {
+          storage.kv.put("request", outcome.record);
+          return new Response(null, { status: 303, headers: { location: "/approval/" + id } });
+        }
+        return empty(statusOf(outcome.kind));
       }
+
       if (caller && action === "result") {
-        return Response.json({ status, ...(status === "approved" ? { operation } : {}),
-          ...(result !== undefined ? { result } : {}) });
+        // Only the caller that created the request may read it.
+        if (!current || current.caller !== caller) return empty(404);
+        const result = resultOf(current, now, retainUntil);
+        return result === undefined ? empty(410) : Response.json(result);
       }
+
       if (caller && action === "complete") {
-        if (result !== undefined) return empty(result === body ? 200 : 409);
-        if (decision !== "approved") return empty(409);
-        storage.kv.put("request", { ...current, result: body });
-        return empty(201);
+        const outcome = completeRecord(current, caller, body, now, retainUntil);
+        if (outcome.kind === "completed") {
+          storage.kv.put("request", outcome.record);
+          return empty(201);
+        }
+        if (outcome.kind === "unchanged") return empty(200);
+        return empty(statusOf(outcome.kind));
       }
+
       return empty(404);
     });
   }
@@ -116,33 +127,17 @@ export class DeviceApproval {
 
 const empty = (status: number) => new Response(null, { status });
 
-// Display exact input as a quoted string, with explicit escapes for invisible formatting code
-// points and HTML metacharacters encoded for a text node.
-function show(value: string): string {
-  return JSON.stringify(value)
-    .replace(/[\p{Cf}\p{Zl}\p{Zp}]/gu, c => [...c].map(p => "\\u{" + p.codePointAt(0)?.toString(16) + "}").join(""))
-    .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-}
-
-function page({ operation, caller, callerName, csrf, status }: RecordState & { status: string }): Response {
-  const { tool, input, approver, expiresAt } = operation;
-  const form = status === "pending" ? `<form method="post">
-    <input type="hidden" name="csrf" value="${csrf}">
-    <button name="decision" value="approved">Approve</button>
-    <button name="decision" value="denied">Deny</button></form>` : "";
-  return new Response(`<!doctype html><html lang="en"><meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Human approval</title><main><h1>Human approval</h1>
-    <dl><dt>Status</dt><dd>${status}</dd>
-    <dt>Requesting service</dt><dd>${show(callerName)} <small>(${show(caller)})</small></dd>
-    <dt>Tool</dt><dd>${show(tool)}</dd><dt>Exact input (quoted)</dt><dd><pre dir="ltr">${show(input)}</pre></dd>
-    <dt>Approver</dt><dd>${show(approver)}</dd><dt>Expiry (UTC)</dt><dd>${new Date(expiresAt).toISOString()}</dd></dl>
-    ${form}</main></html>`, {
-    headers: {
-      "content-type": "text/html; charset=utf-8",
-      "content-security-policy": "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
-      // A no-referrer document sends Origin: null on native form POSTs.
-      "referrer-policy": "same-origin",
-    },
-  });
+function statusOf(kind: "not_found" | "forbidden" | "invalid" | "conflict" | "expired"): number {
+  switch (kind) {
+    case "not_found":
+      return 404;
+    case "forbidden":
+      return 403;
+    case "invalid":
+      return 400;
+    case "conflict":
+      return 409;
+    case "expired":
+      return 410;
+  }
 }
