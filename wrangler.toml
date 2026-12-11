@@ -1,0 +1,51 @@
+# Agent Auth: Cloudflare Access verification and the human-approval guarantee.
+#
+# One Worker, one Durable Object class per approval request. The service has its
+# own origin and its own two Access applications (machine service token and
+# human interactive login); the audiences must differ from each other and from
+# every consumer's audiences. See README.md.
+#
+# The repository does not deploy. `wrangler deploy` is deliberately absent from
+# the scripts; the owner deploys by hand after the Access applications exist.
+
+name = "agent-auth"
+main = "src/index.ts"
+compatibility_date = "2026-08-22"
+workers_dev = false
+preview_urls = false
+
+# The human decision page and the machine API share this origin, so the exact
+# origin check in src/approval/http.ts has one value to compare. Attach the host
+# at deploy time (custom domain), for example:
+#   routes = [{ pattern = "<approval-host>", custom_domain = true }]
+
+[[durable_objects.bindings]]
+name = "DEVICE_APPROVALS"
+class_name = "DeviceApproval"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["DeviceApproval"]
+
+[vars]
+AGENT_AUTH_ORIGIN = "https://<approval-host>"
+
+# Secrets and configuration (set with `wrangler secret put` or the deployment
+# tooling, never in this file):
+#
+#   ACCESS_TEAM_DOMAIN        <team>.cloudflareaccess.com
+#   ACCESS_AUD_MACHINE        AUD of the Access application that guards machine
+#                             callers (Service Token). One dedicated app.
+#   ACCESS_AUD_HUMAN          AUD of the Access application that guards the
+#                             human decision page (interactive login).
+#   AGENT_APPROVAL_CALLERS    JSON array of registered machine callers:
+#                             [{"clientId":"<32 hex>.access","name":"ToolSmith",
+#                               "tools":["demo.record_text"],
+#                               "approvers":["<Access subject>"],
+#                               "maxTtlSeconds":900}]
+#                             `tools`, `approvers` and `maxTtlSeconds` are optional.
+#   AGENT_AUTH_OTHER_AUDIENCES
+#                             Comma-separated audiences of every consumer. The
+#                             service refuses to start if one equals its machine or
+#                             human audience, so a consumer token cannot be
+#                             replayed here.

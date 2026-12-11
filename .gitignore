@@ -1,0 +1,11 @@
+node_modules/
+.wrangler/
+.cloudflare/
+.env
+.dev.vars
+*.log
+.DS_Store
+outbox.json
+mcp-token
+mcp-token.json
+*.token
