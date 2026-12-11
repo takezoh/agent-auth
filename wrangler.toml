@@ -5,8 +5,8 @@
 # human interactive login); the audiences must differ from each other and from
 # every consumer's audiences. See README.md.
 #
-# The repository does not deploy. `wrangler deploy` is deliberately absent from
-# the scripts; the owner deploys by hand after the Access applications exist.
+# Deployment uses `cf` and cloudflare.config.ts; this file is the local test and
+# wrangler-dev configuration.
 
 name = "agent-auth"
 main = "src/index.ts"
@@ -15,9 +15,10 @@ workers_dev = false
 preview_urls = false
 
 # The human decision page and the machine API share this origin, so the exact
-# origin check in src/approval/http.ts has one value to compare. Attach the host
-# at deploy time (custom domain), for example:
-#   routes = [{ pattern = "<approval-host>", custom_domain = true }]
+# origin check in src/approval/http.ts has one value to compare.
+routes = [
+  { pattern = "<approval-host>", custom_domain = true },
+]
 
 [[durable_objects.bindings]]
 name = "DEVICE_APPROVALS"

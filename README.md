@@ -176,15 +176,42 @@ consumer's route from being replayed here.
 
 ## Deployment
 
-1. Create two Access applications on the service host: one Service Token
-   application for machine callers, one interactive application for the human
-   page. Their audiences must differ from each other and from every consumer's.
-   Grant the human application only to the designated approvers.
-2. Set the secrets above. Register each consumer's service-token client id in
-   `AGENT_APPROVAL_CALLERS`.
-3. Apply the Durable Object migration (`DeviceApproval`, tag `v1` in
-   `wrangler.toml`) and attach the host as a custom domain.
-4. Run `npm ci && npm test && npm run typecheck` in this directory.
+The service is live at `https://<approval-host>` (Worker `agent-auth`, version
+`<version-id>`). `cloudflare.config.ts` is the deployment
+configuration; `wrangler.toml` is the local test configuration.
+
+```sh
+npm ci
+npm test && npm run typecheck
+npx cf deploy --secrets-file <secrets.json>
+```
+
+Access reuses two existing applications instead of creating new ones:
+
+| App | Domain paths | Policy | Value |
+|---|---|---|---|
+| `agent-relay device` | `<approval-host>/device/*`, `<approval-host>/mcp` | `non_identity`, `any_valid_service_token` | `ACCESS_AUD_MACHINE` |
+| `Agent Relay approvals` | `<approval-host>/approval/*` | `allow`, owner email | `ACCESS_AUD_HUMAN` |
+
+`AGENT_AUTH_OTHER_AUDIENCES` lists the relay's MCP, Muse, Duet and Dots
+audiences. The machine audience is the device Access app; the caller registry
+still restricts it to the registered service-token client ids.
+
+The secrets file is JSON:
+
+```json
+{
+  "ACCESS_TEAM_DOMAIN": "<team>.cloudflareaccess.com",
+  "ACCESS_AUD_MACHINE": "<device app AUD>",
+  "ACCESS_AUD_HUMAN": "<human app AUD>",
+  "AGENT_APPROVAL_CALLERS": "[{\"clientId\":\"<32 hex>.access\",\"name\":\"ToolSmith\"}]",
+  "AGENT_AUTH_OTHER_AUDIENCES": "<mcp>,<muse>,<duet>,<dots>"
+}
+```
+
+The Durable Object class is `DeviceApproval`; the first deploy creates it.
+Changing the origin or an audience means updating both Access applications and
+the secrets together.
 
 Migrating from a host that ran the approval surface in the same Worker creates a
 new Durable Object namespace: those records cannot be migrated, so in-flight

@@ -58,7 +58,8 @@ npm run typecheck
 npm run test:demo   # the local consumer demo under scripts/
 ```
 
-Do not run `wrangler deploy`. Deployment is the owner's step.
+Deploy with `npx cf deploy --secrets-file <secrets.json>` from this directory.
+`wrangler deploy` is not used; `cf` reads `cloudflare.config.ts`.
 
 ## Deployment constraints
 
