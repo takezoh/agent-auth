@@ -176,6 +176,8 @@ consumer's route from being replayed here.
 
 ## Deployment
 
+See [`DEPLOY.md`](DEPLOY.md) for the full procedure.
+
 `cloudflare.config.ts` is the deployment configuration; `wrangler.toml` is the
 local test configuration. The hostname and origin are read from
 `%LOCALAPPDATA%\AgentRelay\deploygent-auth.json` and are not stored in this
