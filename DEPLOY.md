@@ -7,7 +7,7 @@ configuration and are not stored in this repository.
 ## Operator configuration
 
 `cloudflare.config.ts` reads
-`%LOCALAPPDATA%\AgentRelay\deploy\agent-auth.json`:
+`${LOCALAPPDATA}/AgentRelay/deploy\agent-auth.json`:
 
 ```json
 { "domain": "<approval-host>", "origin": "https://<approval-host>" }

@@ -5,11 +5,12 @@
   "type": "module",
   "description": "Agent Auth: Cloudflare Access verification and the human-approval guarantee as one Worker. Consumers keep their own Access checks and call this service for the human decision.",
   "scripts": {
-    "test": "vitest run",
+    "test": "npm run lint && vitest run",
     "test:watch": "vitest",
     "test:demo": "node --test scripts/device-approval.test.mjs",
     "typecheck": "tsc --noEmit",
-    "dev": "wrangler dev --local --port 8788"
+    "dev": "wrangler dev --local --port 8788",
+    "lint": "node scripts/check-boundaries.mjs && node scripts/check-values.mjs"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.10.3",

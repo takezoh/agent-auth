@@ -53,6 +53,7 @@ it.
 
 ```sh
 npm ci
+npm run lint
 npm test
 npm run typecheck
 npm run test:demo   # the local consumer demo under scripts/
