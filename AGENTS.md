@@ -78,3 +78,18 @@ Deploy with `npx cf deploy --secrets-file <secrets.json>` from this directory.
 
 This service stores approvals and results. It does not execute tools and cannot
 force a consumer to check the result. Do not add tool execution here.
+
+## Never commit deployment values
+
+Do not write account ids, resource ids, app ids, audiences, client ids, service
+tokens, passwords, hostnames, domains, email addresses, version ids or commit
+ids into source, tests, docs, commit messages or fixtures. Use the operator's
+local configuration (outside the repository) for deployment values and
+hostnames, Worker secrets for credentials, placeholders in docs
+(`<relay-host>`, `<approval-host>`, `<audience>`, `<client-id>`,
+`<version-id>`), and reserved test domains and synthetic ids in tests.
+
+If a value reaches a commit, rewrite the history before pushing. A force push
+that leaves the value in another branch or in the hosting provider's unreachable
+objects has not removed it.
+
