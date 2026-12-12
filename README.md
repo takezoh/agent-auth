@@ -176,9 +176,10 @@ consumer's route from being replayed here.
 
 ## Deployment
 
-The service is live at `https://<approval-host>` (Worker `agent-auth`, version
-`<version-id>`). `cloudflare.config.ts` is the deployment
-configuration; `wrangler.toml` is the local test configuration.
+`cloudflare.config.ts` is the deployment configuration; `wrangler.toml` is the
+local test configuration. The hostname and origin are read from
+`%LOCALAPPDATA%\AgentRelay\deploygent-auth.json` and are not stored in this
+repository.
 
 ```sh
 npm ci
@@ -190,8 +191,8 @@ Access reuses two existing applications instead of creating new ones:
 
 | App | Domain paths | Policy | Value |
 |---|---|---|---|
-| `agent-relay device` | `<approval-host>/device/*`, `<approval-host>/mcp` | `non_identity`, `any_valid_service_token` | `ACCESS_AUD_MACHINE` |
-| `Agent Relay approvals` | `<approval-host>/approval/*` | `allow`, owner email | `ACCESS_AUD_HUMAN` |
+| device application | `<approval-host>/device/*`, `<approval-host>/mcp` | `non_identity`, `any_valid_service_token` | `ACCESS_AUD_MACHINE` |
+| human application | `<approval-host>/approval/*` | `allow`, owner email | `ACCESS_AUD_HUMAN` |
 
 `AGENT_AUTH_OTHER_AUDIENCES` lists the relay's MCP, Muse, Duet and Dots
 audiences. The machine audience is the device Access app; the caller registry

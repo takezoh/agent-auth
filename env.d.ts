@@ -11,7 +11,7 @@ interface AgentAuthEnv {
   readonly ACCESS_AUD_MACHINE?: string;
   /** AUD of the Access application in front of the human decision page. */
   readonly ACCESS_AUD_HUMAN?: string;
-  /** Exact HTTPS origin of this service, e.g. https://<approval-host>. */
+  /** Exact HTTPS origin of this service. */
   readonly AGENT_AUTH_ORIGIN?: string;
   /** JSON array of registered machine callers (see README). */
   readonly AGENT_APPROVAL_CALLERS?: string;

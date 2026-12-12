@@ -67,7 +67,7 @@ Deploy with `npx cf deploy --secrets-file <secrets.json>` from this directory.
   for machine callers and an interactive application for the human page. Both
   audiences must differ from each other and from every consumer's audiences
   (`AGENT_AUTH_OTHER_AUDIENCES`).
-- `AGENT_AUTH_ORIGIN` must be the exact HTTPS origin.
+- `AGENT_AUTH_ORIGIN` must be the exact HTTPS origin (read from the local deploy config).
 - The Durable Object class is `DeviceApproval`. Moving it to another Worker
   creates a new namespace; in-flight records cannot be migrated, so let them
   expire (at most 15 minutes).

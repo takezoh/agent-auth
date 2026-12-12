@@ -36,7 +36,7 @@ export interface RequestOperation {
 }
 
 export interface ApprovalClientOptions {
-  /** Exact HTTPS origin of Agent Auth, e.g. https://<approval-host>. */
+  /** Exact HTTPS origin of Agent Auth. */
   readonly origin: string;
   readonly clientId: string;
   readonly clientSecret: string;

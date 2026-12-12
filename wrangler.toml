@@ -15,10 +15,8 @@ workers_dev = false
 preview_urls = false
 
 # The human decision page and the machine API share this origin, so the exact
-# origin check in src/approval/http.ts has one value to compare.
-routes = [
-  { pattern = "<approval-host>", custom_domain = true },
-]
+# origin check in src/approval/http.ts has one value to compare. The deployed
+# origin and host live in cloudflare.config.ts (local deploy config).
 
 [[durable_objects.bindings]]
 name = "DEVICE_APPROVALS"
@@ -29,7 +27,7 @@ tag = "v1"
 new_sqlite_classes = ["DeviceApproval"]
 
 [vars]
-AGENT_AUTH_ORIGIN = "https://<approval-host>"
+AGENT_AUTH_ORIGIN = "https://approval.test"
 
 # Secrets and configuration (set with `wrangler secret put` or the deployment
 # tooling, never in this file):
