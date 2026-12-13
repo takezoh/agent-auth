@@ -9,3 +9,5 @@ outbox.json
 mcp-token
 mcp-token.json
 *.token
+
+.deploy/

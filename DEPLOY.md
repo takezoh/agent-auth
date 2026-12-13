@@ -1,13 +1,14 @@
 # Deploy
 
-Agent Auth is deployed with the `cf` tool. The hostname, origin, audiences,
-service-token client ids, app ids and version ids stay in the operator's local
-configuration and are not stored in this repository.
+Agent Auth is deployed with the `cf` tool. The hostname and origin stay in
+`.deploy/` (gitignored); audiences and service-token ids are Cloudflare's, and
+neither they nor the settings are stored in git.
 
 ## Operator configuration
 
-`cloudflare.config.ts` reads
-`${LOCALAPPDATA}/AgentRelay/deploy\agent-auth.json`:
+`cloudflare.config.ts` reads `.deploy/agent-auth.json` in this repository.
+`.deploy/` is gitignored: the settings stay with the project and never reach git
+or a directory outside it. Credentials are never kept here.
 
 ```json
 { "domain": "<approval-host>", "origin": "https://<approval-host>" }
@@ -17,20 +18,19 @@ The values must match the Access application paths exactly.
 
 ## Secrets
 
-Create a JSON file outside the repository:
+Credentials are registered in Cloudflare once and survive every deploy. Do not
+keep a local copy:
 
-```json
-{
-  "ACCESS_TEAM_DOMAIN": "<team>.cloudflareaccess.com",
-  "ACCESS_AUD_MACHINE": "<device-app-audience>",
-  "ACCESS_AUD_HUMAN": "<human-app-audience>",
-  "AGENT_AUTH_OTHER_AUDIENCES": "<consumer-audience>,<consumer-audience>"
-}
-```
+| Name | Meaning |
+|---|---|
+| `ACCESS_TEAM_DOMAIN` | `<team>.cloudflareaccess.com` |
+| `ACCESS_AUD_MACHINE` | the machine application's audience |
+| `ACCESS_AUD_HUMAN` | the human application's audience |
+| `AGENT_AUTH_OTHER_AUDIENCES` | every consumer audience; the service refuses to start if the machine audience appears here |
 
-`AGENT_AUTH_OTHER_AUDIENCES`
-lists every consumer audience; the service refuses to start if one equals the
-machine or human audience.
+A deploy passes no secrets: `cf deploy` carries the registered ones into the new
+version. `--secrets-file` is only for the first registration of a new Worker or a
+deliberate rotation, and the file is deleted immediately after.
 
 ## Access
 

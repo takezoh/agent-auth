@@ -32,11 +32,13 @@ interface DeployConfig {
   origin: string;
 }
 
-/** Deployment values stay out of the repository; this file is local to the operator. */
+/**
+ * Deployment values stay out of git: the operator keeps them in
+ * `.deploy/agent-auth.json`, which is gitignored. Credentials are Cloudflare's
+ * and are never kept here.
+ */
 function loadDeployConfig(): DeployConfig {
-  const localAppData = process.env.LOCALAPPDATA;
-  if (!localAppData) throw new Error("Deployment requires LOCALAPPDATA (the local deploy config)");
   return JSON.parse(
-    readFileSync(join(localAppData, "AgentRelay", "deploy", "agent-auth.json"), "utf8"),
+    readFileSync(join(import.meta.dirname, ".deploy", "agent-auth.json"), "utf8"),
   ) as DeployConfig;
 }
