@@ -8,7 +8,6 @@ const config: ApprovalConfig = {
   machineAudience: "machine-aud",
   humanAudience: "human-aud",
   origin: "https://approval.test",
-  callers: new Map([[clientId, { clientId, name: "ToolSmith", maxTtlSeconds: 900 }]]),
 };
 
 const machineVerifier: TokenVerifier = async () => ({
@@ -42,7 +41,7 @@ describe("the authentication boundary", () => {
   it("applies the machine policy to a verified token", async () => {
     expect(await authenticateMachine(request("x"), config, machineVerifier)).toEqual({
       ok: true,
-      rule: config.callers.get(clientId),
+      rule: { clientId, name: clientId, maxTtlSeconds: 900 },
     });
     // A human-shaped token verified for the machine audience is still refused.
     expect(await authenticateMachine(request("x"), config, humanVerifier)).toEqual({ ok: false, status: 403 });

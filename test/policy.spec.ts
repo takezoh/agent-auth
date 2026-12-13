@@ -1,16 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { CallerRule } from "../src/config.js";
 import type { AccessClaims } from "../src/auth/claims.js";
 import type { VerifiedIdentity } from "../src/auth/identity.js";
 import { humanIdentity, machineIdentity } from "../src/auth/policy.js";
-
-const callers = new Map<string, CallerRule>([
-  ["0123456789abcdef0123456789abcdef.access", {
-    clientId: "0123456789abcdef0123456789abcdef.access",
-    name: "ToolSmith",
-    maxTtlSeconds: 900,
-  }],
-]);
 
 const machineId: VerifiedIdentity = {
   clientId: "0123456789abcdef0123456789abcdef.access",
@@ -22,19 +13,18 @@ function machine(claims: Partial<AccessClaims>, identity: VerifiedIdentity = mac
     claims: { iss: "https://team.cloudflareaccess.com", aud: "machine-aud", exp: 2000, ...claims },
     identity,
     audience: "machine-aud",
-    callers,
-  });
+    });
 }
 
 describe("machine identity", () => {
-  it("accepts a registered service token with the machine-only audience", () => {
+  it("accepts a service token admitted by the machine application", () => {
     expect(machine({ common_name: machineId.clientId })).toEqual({
       ok: true,
-      rule: callers.get(machineId.clientId),
+      rule: { clientId: machineId.clientId, name: machineId.clientId, maxTtlSeconds: 900 },
     });
   });
 
-  it("refuses a shared audience, a human token, a mismatch and an unregistered client", () => {
+  it("refuses a shared audience, a human token and a mismatched client", () => {
     expect(machine({ aud: ["machine-aud", "human-aud"], common_name: machineId.clientId }))
       .toEqual({ ok: false, status: 403 });
     expect(machine({ common_name: machineId.clientId, email: "owner@example.test" }))

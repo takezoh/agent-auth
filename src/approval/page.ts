@@ -10,10 +10,10 @@ export function show(value: string): string {
     .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
-export function approvalPage(record: ApprovalRecord, status: Status): Response {
+export function approvalPage(record: ApprovalRecord, status: Status, id: string): Response {
   const { operation, caller, callerName, csrf } = record;
   const { tool, input, approver, expiresAt } = operation;
-  const form = status === "pending" ? `<form method="post">
+  const form = status === "pending" ? `<form method="post" action="/approval/${encodeURIComponent(id)}">
     <input type="hidden" name="csrf" value="${csrf}">
     <button name="decision" value="approved">Approve</button>
     <button name="decision" value="denied">Deny</button></form>` : "";

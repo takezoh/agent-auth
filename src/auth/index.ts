@@ -54,7 +54,6 @@ export async function authenticateMachine(
     claims: token.claims,
     identity: token.identity,
     audience: config.machineAudience,
-    callers: config.callers,
   });
 }
 

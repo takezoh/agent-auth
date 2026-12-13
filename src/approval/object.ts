@@ -78,7 +78,7 @@ export class DeviceApproval {
 
       if (human && action === "view") {
         const outcome = viewRecord(current, human, now, retainUntil);
-        if (outcome.kind === "view") return approvalPage(outcome.record, outcome.status);
+        if (outcome.kind === "view") return approvalPage(outcome.record, outcome.status, id ?? "");
         return empty(outcome.kind === "expired" ? 410 : 404);
       }
 

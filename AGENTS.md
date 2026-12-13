@@ -28,6 +28,22 @@ identity provider. The relay and any other MCP service are consumers.
 If a change would relax one of these, stop and report it instead of implementing
 it.
 
+## Do not build contracts nobody uses
+
+The owner is one person and every Agent here belongs to them; they join this
+network on purpose. Design for that, not for an imagined third party.
+
+- A field, flag, frame, role, status, endpoint or configuration value needs a
+  caller today. If nothing reads it, delete it instead of specifying it.
+- Prefer deletion, merging and reuse over a new abstraction. Two implementations
+  of the same guarantee is one too many.
+- No speculative extension points (version negotiation, compatibility layers,
+  multi-tenant dimensions, per-call schemas) until a second real case exists.
+- One mechanism per purpose: identity is Cloudflare Access, a human decision is
+  Agent Auth, device identity is the relay's Access service token. Do not add a
+  weaker parallel check.
+- When a contract grows a second meaning, split the purpose, not the field count.
+
 ## Architecture rules
 
 - **Pure rules** take data and return data; no clock, no network, no storage, no

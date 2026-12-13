@@ -143,7 +143,6 @@ Secrets (never in `wrangler.toml`):
 | `ACCESS_TEAM_DOMAIN` | `<team>.cloudflareaccess.com` |
 | `ACCESS_AUD_MACHINE` | AUD of the Access application in front of machine callers (Service Token) |
 | `ACCESS_AUD_HUMAN` | AUD of the Access application in front of the human decision page (interactive login) |
-| `AGENT_APPROVAL_CALLERS` | JSON array of registered callers |
 | `AGENT_AUTH_OTHER_AUDIENCES` | Comma-separated audiences of every consumer |
 
 `[vars]`:
@@ -207,7 +206,6 @@ The secrets file is JSON:
   "ACCESS_TEAM_DOMAIN": "<team>.cloudflareaccess.com",
   "ACCESS_AUD_MACHINE": "<device app AUD>",
   "ACCESS_AUD_HUMAN": "<human app AUD>",
-  "AGENT_APPROVAL_CALLERS": "[{\"clientId\":\"<32 hex>.access\",\"name\":\"ToolSmith\"}]",
   "AGENT_AUTH_OTHER_AUDIENCES": "<mcp>,<muse>,<duet>,<dots>"
 }
 ```

@@ -24,13 +24,11 @@ Create a JSON file outside the repository:
   "ACCESS_TEAM_DOMAIN": "<team>.cloudflareaccess.com",
   "ACCESS_AUD_MACHINE": "<device-app-audience>",
   "ACCESS_AUD_HUMAN": "<human-app-audience>",
-  "AGENT_APPROVAL_CALLERS": "[{\"clientId\":\"<service-token-client-id>\",\"name\":\"<service-name>\"}]",
   "AGENT_AUTH_OTHER_AUDIENCES": "<consumer-audience>,<consumer-audience>"
 }
 ```
 
-`AGENT_APPROVAL_CALLERS` is the allowlist of machine callers. `tools` and
-`approvers` are optional per-caller allowlists. `AGENT_AUTH_OTHER_AUDIENCES`
+`AGENT_AUTH_OTHER_AUDIENCES`
 lists every consumer audience; the service refuses to start if one equals the
 machine or human audience.
 

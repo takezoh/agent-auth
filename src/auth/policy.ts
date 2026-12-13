@@ -7,7 +7,7 @@
  * real Access tenant.
  */
 
-import type { CallerRule } from "../config.js";
+import { MAX_TTL_SECONDS, type CallerRule } from "../config.js";
 import { SUBJECT } from "../util.js";
 import { exclusiveAudience, type AccessClaims } from "./claims.js";
 import type { VerifiedIdentity } from "./identity.js";
@@ -21,19 +21,18 @@ export interface MachinePolicyInput {
   identity: VerifiedIdentity;
   /** The machine-only Access application's audience. */
   audience: string;
-  callers: ReadonlyMap<string, CallerRule>;
 }
 
 export function machineIdentity(input: MachinePolicyInput): MachineDecision {
-  const { claims, identity, audience, callers } = input;
+  const { claims, identity, audience } = input;
   if (!exclusiveAudience(claims.aud, audience)) return machineDeny(403);
   // A user token (email) must never act as a machine caller.
   if (claims.email !== undefined) return machineDeny(403);
   const callerId = typeof claims.common_name === "string" ? claims.common_name : "";
   if (callerId === "" || callerId !== identity.clientId) return machineDeny(403);
-  const rule = callers.get(callerId);
-  if (!rule) return machineDeny(403);
-  return { ok: true, rule };
+  // The machine application's policy is the allowlist; the token's client id is
+  // the caller. A global lifetime cap replaces the per-caller one.
+  return { ok: true, rule: { clientId: callerId, name: callerId, maxTtlSeconds: MAX_TTL_SECONDS } };
 }
 
 export type HumanDecision = { subject: string } | { status: 401 | 403 };

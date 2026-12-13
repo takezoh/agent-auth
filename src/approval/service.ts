@@ -47,17 +47,11 @@ export function validateOperation(rule: CallerRule, value: unknown, created: num
   if (typeof raw.tool !== "string" || !TOOL.test(raw.tool)) {
     return invalid("tool must be 1-128 characters of [a-zA-Z0-9_.:-].");
   }
-  if (rule.tools !== undefined && !rule.tools.includes(raw.tool)) {
-    return { ok: false, status: 403, message: `tool ${raw.tool} is not allowed for this caller.` };
-  }
   if (typeof raw.input !== "string" || raw.input.length > MAX_INPUT) {
     return invalid(`input must be a string of at most ${MAX_INPUT} UTF-16 code units.`);
   }
   if (typeof raw.approver !== "string" || !SUBJECT.test(raw.approver)) {
     return invalid("approver must be an Access subject.");
-  }
-  if (rule.approvers !== undefined && !rule.approvers.includes(raw.approver)) {
-    return { ok: false, status: 403, message: "approver is not allowed for this caller." };
   }
   if (typeof raw.expiresAt !== "number" || !Number.isSafeInteger(raw.expiresAt)) {
     return invalid("expiresAt must be integer Unix milliseconds.");

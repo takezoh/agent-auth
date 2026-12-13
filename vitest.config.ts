@@ -19,19 +19,6 @@ export default defineConfig({
           ACCESS_AUD_HUMAN: "test-aud-human",
           AGENT_AUTH_ORIGIN: "https://approval.test",
           AGENT_AUTH_OTHER_AUDIENCES: "test-aud-device,test-aud-mcp",
-          AGENT_APPROVAL_CALLERS: JSON.stringify([
-            {
-              clientId: MACHINE_CLIENT_ID,
-              name: "ToolSmith",
-              tools: ["demo.record_text"],
-              approvers: ["recipient-subject"],
-              maxTtlSeconds: 900,
-            },
-            {
-              clientId: OTHER_CLIENT_ID,
-              name: "Another service",
-            },
-          ]),
         },
       },
     }),

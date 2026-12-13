@@ -10,7 +10,6 @@ const config: ApprovalConfig = {
   machineAudience: "machine-aud",
   humanAudience: "human-aud",
   origin,
-  callers: new Map(),
 };
 
 const humanVerify: TokenVerifier = async () => ({

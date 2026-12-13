@@ -14,7 +14,6 @@ interface AgentAuthEnv {
   /** Exact HTTPS origin of this service. */
   readonly AGENT_AUTH_ORIGIN?: string;
   /** JSON array of registered machine callers (see README). */
-  readonly AGENT_APPROVAL_CALLERS?: string;
   /** Comma-separated consumer audiences that must never equal ours. */
   readonly AGENT_AUTH_OTHER_AUDIENCES?: string;
 }

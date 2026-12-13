@@ -109,7 +109,7 @@ async function fixture(created = Date.now(), lifetime = 30_000) {
 }
 
 function csrfFrom(html: string): string {
-  const csrf = /name="csrf" value="([a-f0-9]{64})"/.exec(html)?.[1];
+  const csrf = /name="csrf" value="([a-f0-9]{64})"/.exec(html)?.[1] ?? /csrf=([a-f0-9]{64})/.exec(html)?.[1];
   if (!csrf) throw new Error("Expected a decision form");
   return csrf;
 }
@@ -123,7 +123,9 @@ describe("machine authentication", () => {
       iss: team, aud: machineAud, sub: "x", common_name: MACHINE_CLIENT_ID, email: "owner@example.test",
       exp: Math.floor(Date.now() / 1000) + 300,
     }))).status).toBe(403);
-    expect((await f.allocate(await machineJwt("11111111111111111111111111111111.access"))).status).toBe(403);
+    // Any token the machine application admits is the owner's: no registry.
+    const other = await fixture();
+    expect((await other.allocate(await machineJwt("11111111111111111111111111111111.access"))).status).toBe(201);
     expect((await f.allocate(await machineJwt(MACHINE_CLIENT_ID, [machineAud, humanAud]))).status).toBe(403);
     expect((await f.allocate(await machineJwt(MACHINE_CLIENT_ID, "test-aud-device"))).status).toBe(403);
     expect((await f.allocate(await machineJwt())).status).toBe(201);
@@ -161,7 +163,7 @@ describe("the approval record", () => {
     expect(page.headers.get("cache-control")).toBe("no-store");
     const html = await page.text();
     expect(html).toContain('"&lt;test&gt;\\n&amp; exact"');
-    expect(html).toContain("ToolSmith");
+    expect(html).toContain(MACHINE_CLIENT_ID);
     expect((await f.result(await machineJwt())).status).toBe(200);
     expect(await (await f.result(await machineJwt())).json()).toEqual({ status: "pending" });
   });
@@ -193,16 +195,10 @@ describe("the approval record", () => {
     expect(await (await f.result(await machineJwt())).json()).toEqual({ status: "denied" });
   });
 
-  it("applies the caller's tool, approver and lifetime limits", async () => {
-    const limited = await fixture();
-    expect((await limited.allocate(await machineJwt(), { ...limited.operation, tool: "other.tool" })).status).toBe(403);
-    expect((await limited.allocate(await machineJwt(), { ...limited.operation, approver: "someone-else" })).status).toBe(403);
-    expect((await limited.allocate(await machineJwt(), {
-      ...limited.operation, expiresAt: limited.operation.expiresAt + 20 * 60_000,
-    })).status).toBe(400);
-
-    const roomy = await fixture();
-    expect((await roomy.allocate(await machineJwt(OTHER_CLIENT_ID), { ...roomy.operation, approver: "someone-else" })).status).toBe(201);
+  it("caps the lifetime at the global maximum", async () => {
+    const f = await fixture();
+    const tooLong = { ...f.operation, expiresAt: Date.now() + 15 * 60_000 + 60_000 };
+    expect((await f.allocate(await machineJwt(), tooLong)).status).toBe(400);
   });
 
   it("expires a request and bounds the id to the retention window", async () => {
@@ -218,11 +214,8 @@ describe("the approval record", () => {
     expect((await old.allocate(await machineJwt())).status).toBe(410);
   });
 
-  it("serves nothing while the registry or origin is unset", async () => {
+  it("serves nothing while the origin is unset", async () => {
     const f = await fixture();
-    expect((await request("/device/approvals/" + f.id + "/result", {
-      headers: auth(await machineJwt()),
-    }, { AGENT_APPROVAL_CALLERS: undefined })).status).toBe(404);
     expect((await request("/approval/" + f.id, {
       headers: auth(await humanJwt()),
     }, { AGENT_AUTH_ORIGIN: undefined })).status).toBe(404);
@@ -276,11 +269,4 @@ describe("the MCP tool surface", () => {
     expect((await hidden.json() as { result: { isError: boolean } }).result.isError).toBe(true);
   });
 
-  it("refuses a tool outside the caller's registry", async () => {
-    const refused = await rpc("tools/call", {
-      name: "request_approval",
-      arguments: { tool: "other.tool", input: "x", approver },
-    }, await machineJwt());
-    expect((await refused.json() as { result: { isError: boolean } }).result.isError).toBe(true);
-  });
 });

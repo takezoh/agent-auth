@@ -22,7 +22,6 @@ export default defineConfig(() => ({
       ACCESS_TEAM_DOMAIN: bindings.secret(),
       ACCESS_AUD_MACHINE: bindings.secret(),
       ACCESS_AUD_HUMAN: bindings.secret(),
-      AGENT_APPROVAL_CALLERS: bindings.secret(),
       AGENT_AUTH_OTHER_AUDIENCES: bindings.secret(),
     },
   },

@@ -37,12 +37,6 @@ AGENT_AUTH_ORIGIN = "https://approval.test"
 #                             callers (Service Token). One dedicated app.
 #   ACCESS_AUD_HUMAN          AUD of the Access application that guards the
 #                             human decision page (interactive login).
-#   AGENT_APPROVAL_CALLERS    JSON array of registered machine callers:
-#                             [{"clientId":"<32 hex>.access","name":"ToolSmith",
-#                               "tools":["demo.record_text"],
-#                               "approvers":["<Access subject>"],
-#                               "maxTtlSeconds":900}]
-#                             `tools`, `approvers` and `maxTtlSeconds` are optional.
 #   AGENT_AUTH_OTHER_AUDIENCES
 #                             Comma-separated audiences of every consumer. The
 #                             service refuses to start if one equals its machine or
